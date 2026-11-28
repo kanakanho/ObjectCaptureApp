@@ -14,6 +14,47 @@ struct ContentView: View {
     
     var body: some View {
         Form {
+            Section("動画から画像を切り出し") {
+                HStack {
+                    Text(model.videoURL?.path ?? "動画を選択してください")
+                        .lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Button("動画を選択") {
+                        selectVideo()
+                    }
+                }
+
+                HStack {
+                    Text(model.framesOutputFolder?.path ?? "画像の保存先フォルダを選択してください")
+                        .lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Button("保存先フォルダを選択") {
+                        selectFramesOutputFolder()
+                    }
+                }
+
+                Stepper("\(model.frameInterval) フレームごとに切り出す",
+                        value: $model.frameInterval, in: 1...120)
+
+                if model.isExtracting {
+                    ProgressView(value: model.extractProgress)
+                    Button("キャンセル", role: .destructive) {
+                        model.cancelExtraction()
+                    }
+                } else {
+                    Button("切り出し開始") {
+                        model.extractFrames()
+                    }
+                    .disabled(model.videoURL == nil || model.framesOutputFolder == nil || model.isProcessing)
+                }
+
+                if !model.extractStatus.isEmpty {
+                    Text(model.extractStatus)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+
             Section("入出力設定") {
                 HStack {
                     Text(model.inputFolder?.path ?? "フォルダを選択してください")
@@ -93,6 +134,31 @@ struct ContentView: View {
         }
     }
     
+    // 動画選択ダイアログ
+    private func selectVideo() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.movie]
+        if panel.runModal() == .OK {
+            model.videoURL = panel.url
+        }
+    }
+
+    // 切り出し画像の保存先フォルダ選択ダイアログ
+    private func selectFramesOutputFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "選択"
+        if panel.runModal() == .OK {
+            model.framesOutputFolder = panel.url
+        }
+    }
+
     // 保存先選択ダイアログ
     private func selectOutputFile() {
         let panel = NSSavePanel()

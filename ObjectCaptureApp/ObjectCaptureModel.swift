@@ -24,6 +24,49 @@ class ObjectCaptureModel: ObservableObject {
     @Published var sampleOrdering: PhotogrammetrySession.Configuration.SampleOrdering = .unordered
     @Published var featureSensitivity: PhotogrammetrySession.Configuration.FeatureSensitivity = .normal
     
+    // 動画からの画像切り出し
+    @Published var videoURL: URL?
+    @Published var framesOutputFolder: URL?
+    @Published var frameInterval: Int = 5
+    @Published var isExtracting: Bool = false
+    @Published var extractProgress: Double = 0
+    @Published var extractStatus: String = ""
+    private var extractTask: Task<Void, Never>?
+
+    func extractFrames() {
+        guard let video = videoURL, let folder = framesOutputFolder else {
+            extractStatus = "動画と保存先フォルダを指定してください。"
+            return
+        }
+        isExtracting = true
+        extractProgress = 0
+        extractStatus = "切り出し中..."
+        let interval = frameInterval
+
+        extractTask = Task {
+            do {
+                let count = try await VideoFrameExtractor.extract(
+                    videoURL: video,
+                    outputDirectory: folder,
+                    frameInterval: interval
+                ) { fraction in
+                    Task { @MainActor in self.extractProgress = fraction }
+                }
+                extractStatus = "\(count) 枚の画像を保存しました。入力フォルダに設定しました。"
+                inputFolder = folder
+            } catch is CancellationError {
+                extractStatus = "切り出しをキャンセルしました"
+            } catch {
+                extractStatus = "エラー: \(error.localizedDescription)"
+            }
+            isExtracting = false
+        }
+    }
+
+    func cancelExtraction() {
+        extractTask?.cancel()
+    }
+
     private var session: PhotogrammetrySession?
     private var task: Task<Void, Never>?
     private let logger = Logger(subsystem: "com.example.ObjectCapture", category: "ViewModel")
